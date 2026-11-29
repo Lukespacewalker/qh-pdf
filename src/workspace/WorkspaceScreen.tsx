@@ -178,11 +178,11 @@ export function WorkspaceScreen({ engine }: { engine: PdfEngine }) {
             <div className="sub">{t('Everything is being processed in this browser.')}</div>
           </div></div>}
           {exportNotice && <div className="save-complete" role="status">{t(exportNotice)}</div>}
-          {done && <div className="save-complete" role="status"><strong>{t('Last download completed.')}</strong>{' '}
+          {done && <div className="save-complete" role="status"><strong>{t('PDF ready to download.')}</strong>{' '}
             {t('Final file: {size} KB. Created without uploading your document.', {
               size: new Intl.NumberFormat(language, { maximumFractionDigits: 1 }).format(savedBytes / 1024),
             })}
-            {savedWithPassword && <> {t('The last downloaded PDF requires a password to open.')}</>}
+            {savedWithPassword && <> {t('This PDF was created with an opening password.')}</>}
             {compressionInfo && <><br />{compressionInfo.afterBytes < compressionInfo.beforeBytes
               ? t('Compression saved {percent}% before password protection ({before} KB → {after} KB).', {
                 percent: Math.round((1 - compressionInfo.afterBytes / compressionInfo.beforeBytes) * 100),
