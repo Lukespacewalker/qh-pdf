@@ -23,7 +23,7 @@ async function downloadPdf(page: Page, buttonName: string) {
   return { download, pdf: await PDFDocument.load(await readFile(path)) };
 }
 async function exportPdf(page: Page) {
-  return (await downloadPdf(page, 'Save PDF')).pdf;
+  return (await downloadPdf(page, `Download all pages (${await page.locator('article').count()})`)).pdf;
 }
 async function expectThumbnails(page: Page, count: number) {
   const cards = page.locator('article');
@@ -149,7 +149,7 @@ test('real PDF previews and edited export preserve order, duplicate pages and so
   const output = await exportPdf(page);
   expect(output.getPages().map(p => p.getWidth())).toEqual([111, 111, 333, 222]);
   expect(output.getPages().map(p => p.getRotation().angle)).toEqual([180, 180, 0, 90]);
-  await expect(page.getByText('Your PDF is ready.', { exact: true })).toBeVisible();
+  await expect(page.getByText('PDF ready to download.', { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -219,21 +219,52 @@ test('selected export follows workspace order and leaves all-pages export unchan
   await page.goto('/');
   await page.locator('input[type=file]').setInputFiles(await pdfFile('sparse.pdf', [110, 220, 330, 440, 550]));
   await expectThumbnails(page, 5);
-  await expect(page.getByRole('button', { name: /Save \d+ selected pages?/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Download selected pages/ })).toHaveCount(0);
   await page.getByRole('checkbox', { name: 'Add page 2 from sparse.pdf to selection', exact: true }).check();
   await page.getByRole('checkbox', { name: 'Add page 5 from sparse.pdf to selection', exact: true }).check();
   await page.getByRole('button', { name: 'Move page 5 left', exact: true }).click();
   await page.getByRole('button', { name: 'Move page 4 left', exact: true }).click();
   await page.getByRole('button', { name: 'Move page 3 left', exact: true }).click();
 
-  const selected = await downloadPdf(page, 'Save 2 selected pages');
+  await page.getByRole('combobox', { name: 'Pages to download' }).selectOption('selected');
+  const selected = await downloadPdf(page, 'Download selected pages (2)');
   expect(selected.download.suggestedFilename()).toBe('quack-honk-selected-pages.pdf');
   expect(selected.pdf.getPages().map(outputPage => outputPage.getWidth())).toEqual([550, 220]);
   await expect(page.locator('article')).toHaveCount(5);
   await expect(page.locator('article.selected')).toHaveCount(2);
 
+  await page.getByRole('combobox', { name: 'Pages to download' }).selectOption('all');
   const allPages = await exportPdf(page);
   expect(allPages.getPages().map(outputPage => outputPage.getWidth())).toEqual([110, 550, 220, 330, 440]);
+});
+
+test('preview, primary download and save shortcut share the subset and never widen an empty selection', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('input[type=file]').setInputFiles(await pdfFile('scope.pdf', [100, 200, 300]));
+  await page.getByRole('checkbox', { name: 'Add page 2 from scope.pdf to selection' }).check();
+  const scope = page.getByRole('combobox', { name: 'Pages to download' });
+  await scope.selectOption('selected');
+  const preview = page.getByRole('button', { name: 'Preview export' });
+  await preview.click();
+  const dialog = page.getByRole('dialog', { name: 'Export preview' });
+  await expect(dialog.getByText('Output page 1 / 1')).toBeVisible();
+  await expect(dialog.getByRole('img')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  const subset = await downloadPdf(page, 'Download selected pages (1)');
+  expect(subset.pdf.getPages().map(p => p.getWidth())).toEqual([200]);
+
+  await preview.focus();
+  const keyboardDownload = page.waitForEvent('download');
+  await page.keyboard.press('Control+s');
+  const file = await keyboardDownload;
+  expect((await PDFDocument.load(await readFile((await file.path())!))).getPages().map(p => p.getWidth())).toEqual([200]);
+  await page.getByRole('button', { name: 'Deselect all' }).click();
+  await expect(scope).toHaveValue('selected');
+  await expect(preview).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Download selected pages (0)' })).toBeDisabled();
+  await expect(page.getByText('Select at least one page, or choose All pages to download the whole document.')).toBeVisible();
+  await scope.selectOption('all');
+  expect((await exportPdf(page)).getPageCount()).toBe(3);
 });
 
 test('selected export preserves duplicates, mixed sources and additive rotations', async ({ page }) => {
@@ -261,7 +292,8 @@ test('selected export preserves duplicates, mixed sources and additive rotations
   await page.getByRole('checkbox', { name: 'Add page 3 from mixed.pdf to selection', exact: true }).check();
   await page.getByRole('checkbox', { name: 'Add page 2 from mixed.pdf to selection', exact: true }).check();
 
-  const selected = await downloadPdf(page, 'Save 3 selected pages');
+  await page.getByRole('combobox', { name: 'Pages to download' }).selectOption('selected');
+  const selected = await downloadPdf(page, 'Download selected pages (3)');
   expect(selected.pdf.getPages().map(outputPage => outputPage.getWidth())).toEqual([222, 222, 40]);
   expect(selected.pdf.getPages().map(outputPage => outputPage.getRotation().angle)).toEqual([180, 180, 90]);
   await expect(page.locator('article.selected')).toHaveCount(3);
@@ -283,14 +315,15 @@ test('selected export progress and cancellation use only the submitted pages', a
   await expect(page.locator('article')).toHaveCount(pageCount, { timeout: renderTimeout });
   await page.getByRole('checkbox', { name: 'Add page 1 from selected-progress.pdf to selection', exact: true }).check();
   await page.getByRole('checkbox', { name: 'Add page 30 from selected-progress.pdf to selection', exact: true }).check();
-  await page.getByRole('button', { name: 'Save 2 selected pages', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Pages to download' }).selectOption('selected');
+  await page.getByRole('button', { name: 'Download selected pages (2)', exact: true }).click();
   await expect(page.getByText('Creating page 0 of 2…', { exact: true })).toBeVisible();
   await expect(page.getByRole('progressbar', { name: 'Creating PDF' })).toHaveAttribute('max', '2');
   await page.getByRole('button', { name: 'Cancel export', exact: true }).click();
 
   await expect(page.getByText('Export cancelled. Your workspace is still here.', { exact: true })).toBeVisible();
   await expect(page.getByRole('status', { name: 'Selected pages', exact: true })).toHaveText('2 of 30 selected');
-  await expect(page.getByRole('button', { name: 'Save 2 selected pages', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Download selected pages (2)', exact: true })).toBeEnabled();
   await page.waitForTimeout(500);
   expect(downloads).toBe(0);
 });
@@ -304,16 +337,17 @@ test('selected export failure preserves the selection and permits a clean retry'
   await page.locator('input[type=file]').setInputFiles(await pdfFile('selected-retry.pdf', [111, 222, 333]));
   await expectThumbnails(page, 3);
   await page.getByRole('checkbox', { name: 'Add page 2 from selected-retry.pdf to selection', exact: true }).check();
-  await page.getByRole('button', { name: 'Save 1 selected page', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Pages to download' }).selectOption('selected');
+  await page.getByRole('button', { name: 'Download selected pages (1)', exact: true }).click();
 
   await expect(page.getByRole('alert')).toHaveText('We couldn’t create the PDF. Your workspace is still here.');
   await expect(page.locator('article')).toHaveCount(3);
   await expect(page.locator('article.selected')).toHaveCount(1);
-  await expect(page.getByRole('button', { name: 'Save 1 selected page', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Download selected pages (1)', exact: true })).toBeEnabled();
   expect(downloads).toBe(0);
 
   await page.unroute(workerAsset);
-  const retried = await downloadPdf(page, 'Save 1 selected page');
+  const retried = await downloadPdf(page, 'Download selected pages (1)');
   expect(retried.download.suggestedFilename()).toBe('quack-honk-selected-pages.pdf');
   expect(retried.pdf.getPages().map(outputPage => outputPage.getWidth())).toEqual([222]);
   await expect(page.getByRole('status', { name: 'Selected pages', exact: true })).toHaveText('1 of 3 selected');
@@ -503,13 +537,13 @@ test('long export reports progress and can be cancelled without losing the works
   ));
   await expect(page.locator('article')).toHaveCount(pageCount, { timeout: renderTimeout });
 
-  await page.getByRole('button', { name: 'Save PDF', exact: true }).click();
+  await page.getByRole('button', { name: `Download all pages (${pageCount})`, exact: true }).click();
   await expect(page.getByRole('progressbar', { name: 'Creating PDF' })).toBeVisible();
   await page.getByRole('button', { name: 'Cancel export' }).click();
 
   await expect(page.getByText('Export cancelled. Your workspace is still here.', { exact: true })).toBeVisible();
   await expect(page.locator('article')).toHaveCount(pageCount);
-  await expect(page.getByRole('button', { name: 'Save PDF', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: `Download all pages (${pageCount})`, exact: true })).toBeEnabled();
   await page.waitForTimeout(500);
   expect(downloads).toBe(0);
 });
@@ -614,16 +648,17 @@ test('mobile viewport has no horizontal overflow and supports non-drag editing',
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.locator('input[type=file]').setInputFiles(await pdfFile('mobile.pdf', [111, 222]));
   await expectThumbnails(page, 2);
-  const toolbarMetrics = await page.locator('.toolbar').evaluate(toolbar => ({
-    height: toolbar.getBoundingClientRect().height,
-    rowCount: new Set([...toolbar.querySelectorAll('button, output')]
-      .map(control => control.getBoundingClientRect().top)).size,
-    minimumControlHeight: Math.min(...[...toolbar.querySelectorAll('button, output')]
-      .map(control => control.getBoundingClientRect().height)),
-  }));
-  expect(toolbarMetrics.height).toBeLessThanOrEqual(220);
-  expect(toolbarMetrics.rowCount).toBe(4);
-  expect(toolbarMetrics.minimumControlHeight).toBeGreaterThanOrEqual(42);
+  const measureToolbar = () => page.locator('.toolbar').evaluate(toolbar => {
+    const controls = [...toolbar.querySelectorAll('button, output')].map(control => control.getBoundingClientRect()).filter(box => box.height > 0);
+    return { height: toolbar.getBoundingClientRect().height, rows: new Set(controls.map(box => box.top)).size,
+      minControlHeight: Math.min(...controls.map(box => box.height)) };
+  });
+  const initial = await measureToolbar();
+  expect(initial.rows).toBe(2);
+  expect(initial.height).toBeLessThanOrEqual(120);
+  expect(initial.minControlHeight).toBeGreaterThanOrEqual(42);
+  await expect(page.getByRole('button', { name: 'Delete', exact: true })).toBeHidden();
+  await expect(page.getByText('Tap a page to select it. Use the checkboxes to select several pages.')).toBeVisible();
   const firstSelection = page.getByRole('checkbox', { name: 'Add page 1 from mobile.pdf to selection', exact: true });
   await page.getByRole('button', { name: 'Drag page 1 to reorder', exact: true }).focus();
   await page.keyboard.press('Tab');
@@ -637,6 +672,11 @@ test('mobile viewport has no horizontal overflow and supports non-drag editing',
       document.elementFromPoint(inputRect.left + inputRect.width / 2, inputRect.top + inputRect.height / 2) === input;
   })).toBe(true);
   await page.keyboard.press('Space');
+  const active = await measureToolbar();
+  expect(active.rows).toBe(4);
+  expect(active.height).toBeLessThanOrEqual(220);
+  expect(active.minControlHeight).toBeGreaterThanOrEqual(42);
+  await expect(page.getByRole('button', { name: 'Delete', exact: true })).toBeEnabled();
   await page.getByRole('checkbox', { name: 'Add page 2 from mobile.pdf to selection', exact: true }).check();
   await expect(page.getByRole('status', { name: 'Selected pages', exact: true })).toHaveText('2 of 2 selected');
   await page.getByRole('button', { name: 'Deselect all', exact: true }).click();

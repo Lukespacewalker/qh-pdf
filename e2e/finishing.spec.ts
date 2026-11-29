@@ -19,9 +19,9 @@ async function importFixture(page: Page) {
   await expect(page.locator('article')).toHaveCount(4);
 }
 
-async function downloadBytes(page: Page, button = 'Save PDF') {
+async function downloadBytes(page: Page, button?: string) {
   const pending = page.waitForEvent('download');
-  await page.getByRole('button', { name: button, exact: true }).click();
+  await page.getByRole('button', { name: button ?? /^Download all pages \(\d+\)$/, exact: true }).click();
   const file = await pending;
   expect(await file.failure()).toBeNull();
   const bytes = await readFile((await file.path())!);
@@ -29,7 +29,7 @@ async function downloadBytes(page: Page, button = 'Save PDF') {
   await test.info().attach('export.pdf', { body: bytes, contentType: 'application/pdf' });
   return bytes;
 }
-async function download(page: Page, button = 'Save PDF') { return PDFDocument.load(await downloadBytes(page, button)); }
+async function download(page: Page, button?: string) { return PDFDocument.load(await downloadBytes(page, button)); }
 
 async function texts(pdf: PDFDocument) {
   const task = getDocument({ data: Uint8Array.from(await pdf.save()), standardFontDataUrl: fileURLToPath(new URL('../node_modules/pdfjs-dist/standard_fonts/', import.meta.url)).replace(/\\/g, '/') });
@@ -91,12 +91,13 @@ test('selected output recalculates alphabet numbering and total after reordering
   await page.getByRole('combobox', { name: 'Number system', exact: true }).selectOption('latin-lower');
   await page.getByText('Position and appearance', { exact: true }).click();
   await page.getByRole('combobox', { name: 'Number format', exact: true }).selectOption('number-total');
-  expect((await texts(await download(page, 'Save 2 selected pages'))).map(items => items.at(-1))).toEqual(['z / 2', 'aa / 2']);
+  await page.getByRole('combobox', { name: 'Pages to download' }).selectOption('selected');
+  expect((await texts(await download(page, 'Download selected pages (2)'))).map(items => items.at(-1))).toEqual(['z / 2', 'aa / 2']);
   await page.getByLabel('Starting value', { exact: true }).fill('41');
   await page.getByRole('combobox', { name: 'Number system', exact: true }).selectOption('thai');
-  expect((await texts(await download(page, 'Save 2 selected pages'))).map(items => items.at(-1))).toEqual(['ฮ / 2', 'กก / 2']);
+  expect((await texts(await download(page, 'Download selected pages (2)'))).map(items => items.at(-1))).toEqual(['ฮ / 2', 'กก / 2']);
   await page.getByLabel('Start on output page', { exact: true }).fill('3');
-  await page.getByRole('button', { name: 'Save 2 selected pages', exact: true }).click();
+  await page.getByRole('button', { name: 'Download selected pages (2)', exact: true }).click();
   await expect(page.locator('.save-panel [role=alert]')).toBeVisible();
   await expect(page.locator('article')).toHaveCount(5);
 });
@@ -146,7 +147,8 @@ test('crop cancels without changes and prevents an empty kept area at mobile wid
   await expect(dialog.getByRole('alert')).toBeVisible();
   expect(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
-  expect((await download(page, 'Save 1 selected page')).getPage(0).getCropBox()).toEqual({ x: 10, y: 20, width: 200, height: 300 });
+  await page.getByRole('combobox', { name: 'Pages to download' }).selectOption('selected');
+  expect((await download(page, 'Download selected pages (1)')).getPage(0).getCropBox()).toEqual({ x: 10, y: 20, width: 200, height: 300 });
 });
 
 test('shortcuts edit and save pages but preserve native editing and modal safeguards', async ({ page }) => {
@@ -177,7 +179,7 @@ test('shortcuts edit and save pages but preserve native editing and modal safegu
   const pending = page.waitForEvent('download');
   await page.keyboard.press('Control+s');
   expect((await PDFDocument.load(await readFile((await (await pending).path())!))).getPageCount()).toBe(4);
-  await page.getByRole('checkbox', { name: 'Require a password to open the saved PDF' }).check();
+  await page.getByRole('checkbox', { name: 'Set a password to open the PDF' }).check();
   const password = page.getByLabel('New PDF password', { exact: true });
   await password.fill('abc');
   await page.keyboard.press('Control+a');
@@ -233,7 +235,7 @@ test('compression levels preserve numbered text and crop, reduce eligible images
   const outputs = new Map<string, Buffer>();
   for (const level of ['off', 'lossless', 'balanced', 'small']) {
     await page.getByRole('combobox', { name: 'Compression level', exact: true }).selectOption(level);
-    const bytes = await downloadBytes(page, level === 'off' ? 'Save PDF' : 'Compress & save PDF'); outputs.set(level, bytes);
+    const bytes = await downloadBytes(page, level === 'off' ? 'Download all pages (1)' : 'Compress & download all pages (1)'); outputs.set(level, bytes);
     const inputs = await page.evaluate(() => (window as typeof window & {
       __compressionInputs: { level: string; byteLength: number }[];
     }).__compressionInputs);
@@ -252,10 +254,10 @@ test('compression levels preserve numbered text and crop, reduce eligible images
   }
   expect(outputs.get('balanced')!.length).toBeLessThan(outputs.get('lossless')!.length * 0.6);
   expect(outputs.get('small')!.length).toBeLessThan(outputs.get('balanced')!.length * 0.85);
-  await page.getByRole('checkbox', { name: 'Require a password to open the saved PDF' }).check();
+  await page.getByRole('checkbox', { name: 'Set a password to open the PDF' }).check();
   await page.getByLabel('New PDF password', { exact: true }).fill('local-finish-test');
   await page.getByLabel('Confirm password', { exact: true }).fill('local-finish-test');
-  const protectedBytes = await downloadBytes(page, 'Compress & save PDF');
+  const protectedBytes = await downloadBytes(page, 'Compress & download all pages (1)');
   const toolkit = await createPdfToolkit();
   await expect(toolkit.unlock(protectedBytes, { password: 'wrong' })).rejects.toThrow();
   const reopened = await PDFDocument.load(await toolkit.unlock(protectedBytes, { password: 'local-finish-test' }));
@@ -269,24 +271,24 @@ test('failed font and compression jobs are visible and retryable, cancelled comp
   await page.getByText('Page numbers · Off', { exact: true }).click();
   await page.getByLabel('Add page numbers', { exact: true }).check();
   await page.route('**/*NotoSansThaiLooped*.ttf', route => route.abort());
-  await page.getByRole('button', { name: 'Save PDF', exact: true }).click();
+  await page.getByRole('button', { name: 'Download all pages (4)', exact: true }).click();
   await expect(page.getByRole('alert')).toBeVisible(); expect(downloads).toBe(0);
   await page.unroute('**/*NotoSansThaiLooped*.ttf');
   expect((await download(page)).getPageCount()).toBe(4);
   await page.getByRole('combobox', { name: 'Compression level', exact: true }).selectOption('balanced');
   await page.route('**/*qpdf*.wasm', route => route.abort());
-  await page.getByRole('button', { name: 'Compress & save PDF', exact: true }).click();
+  await page.getByRole('button', { name: 'Compress & download all pages (4)', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Save PDF' }).getByRole('alert')).toBeInViewport(); expect(downloads).toBe(1);
   await page.unroute('**/*qpdf*.wasm');
   let release!: () => void;
   const held = new Promise<void>(resolve => { release = resolve; });
   await page.route('**/*qpdf*.wasm', async route => { await held; await route.continue().catch(() => {}); });
-  await page.getByRole('button', { name: 'Compress & save PDF', exact: true }).click();
+  await page.getByRole('button', { name: 'Compress & download all pages (4)', exact: true }).click();
   await expect(page.getByText('Compressing your PDF…', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Cancel export', exact: true }).click();
   await expect(page.getByText('Export cancelled. Your workspace is still here.', { exact: true })).toBeVisible();
   release(); await page.unroute('**/*qpdf*.wasm'); expect(downloads).toBe(1);
-  expect((await download(page, 'Compress & save PDF')).getPageCount()).toBe(4);
+  expect((await download(page, 'Compress & download all pages (4)')).getPageCount()).toBe(4);
   expect(downloads).toBe(2);
 });
 
@@ -294,7 +296,7 @@ test('Thai mobile compression shortcut focuses the level picker and saves from t
   await page.setViewportSize({ width: 320, height: 740 });
   await importFixture(page);
   await page.getByRole('button', { name: 'ไทย', exact: true }).click();
-  const shortcut = page.getByRole('link', { name: 'ตั้งค่าการบีบอัด' });
+  const shortcut = page.getByRole('link', { name: 'บีบอัด / ตั้งรหัสผ่าน' });
   await shortcut.focus();
   await page.keyboard.press('Enter');
   const level = page.getByRole('combobox', { name: 'ระดับการบีบอัด' });
@@ -303,7 +305,13 @@ test('Thai mobile compression shortcut focuses the level picker and saves from t
   await level.press('ArrowDown');
   await expect(level).toHaveValue('lossless');
   await level.press('Tab');
-  const save = page.getByRole('button', { name: 'บีบอัดและบันทึก PDF' });
+  await expect(page.getByRole('checkbox', { name: 'ตั้งรหัสผ่านเพื่อเปิดไฟล์ PDF' })).toBeFocused();
+  for (const control of ['เลขหน้า · ปิด', 'ลายน้ำ · ปิด', 'ดูตัวอย่างไฟล์ส่งออก']) {
+    await page.keyboard.press('Tab');
+    await expect(page.getByText(control, { exact: true })).toBeFocused();
+  }
+  await page.keyboard.press('Tab');
+  const save = page.getByRole('button', { name: 'บีบอัดและดาวน์โหลดทั้งหมด 4 หน้า' });
   await expect(save).toBeFocused();
   const pending = page.waitForEvent('download');
   await save.press('Enter');
@@ -312,7 +320,8 @@ test('Thai mobile compression shortcut focuses the level picker and saves from t
   expect(pdf.getPageCount()).toBe(4);
   await expect(page.locator('.save-panel .save-complete')).toBeInViewport();
   await page.getByRole('button', { name: 'เลือกหน้า 2 จาก finishing.pdf', exact: true }).click();
-  const subset = await download(page, 'บีบอัดและบันทึกหน้าที่เลือก 1 หน้า');
+  await page.getByRole('combobox', { name: 'หน้าที่จะดาวน์โหลด' }).selectOption('selected');
+  const subset = await download(page, 'บีบอัดและดาวน์โหลดเฉพาะ 1 หน้าที่เลือก');
   expect(subset.getPageCount()).toBe(1);
   expect((await texts(subset))[0]).toContain('Source 90');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -340,7 +349,7 @@ test('image crop rotates with content and survives recovery with matching thumbn
   await expect(page.getByTestId('recovery-status')).toHaveText('Saved on this device');
   await page.reload();
   await page.getByRole('button', { name: 'Restore saved work', exact: true }).click();
-  const output = (await download(page)).getPage(0);
+  const output = (await download(page, 'Download all pages (1)')).getPage(0);
   expect(output.getCropBox()).toEqual({ x: 100, y: 0, width: 300, height: 150 });
   expect(output.getMediaBox()).toEqual({ x: 0, y: 0, width: 400, height: 200 });
   expect(output.getRotation().angle).toBe(90);
@@ -374,7 +383,7 @@ test('Thai controls, validation, preview, keyboard editing and language preferen
   expect(await preview.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
   await page.keyboard.press('Escape');
   await page.getByLabel('ค่าเริ่มต้น', { exact: true }).fill('0');
-  await page.getByRole('button', { name: 'บันทึก PDF', exact: true }).click();
+  await page.getByRole('button', { name: 'ดาวน์โหลดทั้งหมด 4 หน้า', exact: true }).click();
   await expect(page.locator('.save-panel [role=alert]')).toHaveText('ค่าเริ่มต้นของช่วงต้องเป็นจำนวนเต็มบวกที่รองรับ');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(await page.evaluate(() => ({ keys: Object.keys(localStorage), language: localStorage.getItem('qh-pdf-language') }))).toEqual({ keys: ['qh-pdf-language'], language: 'th' });

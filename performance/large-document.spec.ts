@@ -129,7 +129,7 @@ for (const pageCount of requestedCounts) {
     });
     const exportStarted = performance.now();
     const pendingDownload = page.waitForEvent('download');
-    await page.getByRole('button', { name: 'Save PDF', exact: true }).click();
+    await page.getByRole('button', { name: `Download all pages (${pageCount})`, exact: true }).click();
     const download = await pendingDownload;
     expect(await download.failure()).toBeNull();
     const exportMs = performance.now() - exportStarted;
@@ -145,12 +145,12 @@ for (const pageCount of requestedCounts) {
       const recordDownload = () => { cancelledDownload = true; };
       page.on('download', recordDownload);
       const cancelStarted = performance.now();
-      await page.getByRole('button', { name: 'Save PDF', exact: true }).click();
+      await page.getByRole('button', { name: `Download all pages (${pageCount})`, exact: true }).click();
       await expect(page.getByRole('button', { name: 'Cancel export' })).toBeVisible();
       await page.getByRole('button', { name: 'Cancel export' }).click();
       await expect(page.getByText('Export cancelled. Your workspace is still here.', { exact: true })).toBeVisible();
       await expect(page.locator('article')).toHaveCount(pageCount);
-      await expect(page.getByRole('button', { name: 'Save PDF', exact: true })).toBeEnabled();
+      await expect(page.getByRole('button', { name: `Download all pages (${pageCount})`, exact: true })).toBeEnabled();
       cancelMs = performance.now() - cancelStarted;
       cancelSupported = true;
       await page.waitForTimeout(1_100);

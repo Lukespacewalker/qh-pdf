@@ -24,7 +24,7 @@ describe('Thai UI translation', () => {
 
     expect(html).toContain('รวมเป็น PDF เดียว');
     expect(html).toContain('พร้อมส่งต่อ');
-    expect(html).toContain('เลือกบีบอัดไฟล์ก่อนส่งได้');
+    expect(html).toContain('เลือกบีบอัดหรือตั้งรหัสผ่านก่อนส่ง');
     expect(html).toContain('เลือกไฟล์');
     expect(html).toContain('รู้จัก Quack &amp; Honk');
     expect(html).toContain('บีบอัดรูปหรือแปลง PNG เป็น WebP บนเครื่องของคุณ');

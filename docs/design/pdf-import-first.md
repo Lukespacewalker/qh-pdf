@@ -1,10 +1,20 @@
 # PDF import and shared tool header
 
+## Export and mobile editing, 2026-11-29
+
+Version 0.2.0 uses one **Pages to download** selector for preview, download, and Ctrl/Cmd+S. It defaults to all pages. In selected mode, clearing the selection keeps that mode active and pauses both actions. The primary button names the scope and page count. Page selection in the grid continues to control editing independently.
+
+The **Compression & password** shortcut focuses the compression level. Opening-password controls precede preview and download. Matching, valid fields show a confirmation beside the actions. On narrow screens the toolbar uses two rows before selection and shows the editing controls when a page is selected. Per-page reorder arrows remain available.
+
+This supersedes the separate all-pages and subset download actions and the preview-only scope in earlier designs. The drop zone continues to precede the introduction.
+
 ## Welcome page order, 2026-11-22
 
 The full-width drop zone comes first on desktop and mobile. The marketing title, tagline and privacy reassurance follow it as a separate section. This supersedes the split layout below.
 
 ## Welcome and compression redesign, 2026-11-21
+
+The [current export decision](#export-and-mobile-editing-2026-11-29) supersedes the save actions described here.
 
 The header carries the static PDF identity and language switch. The welcome screen mirrors the QH Image redesign with a two-part headline, a short description, and a file picker beside the paired mascot. On narrow screens the introduction sits above the picker. Two compact cards near the footer introduce QH Image and the Quack & Honk studio. The cards appear only in the empty workspace.
 

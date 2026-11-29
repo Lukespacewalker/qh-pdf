@@ -1,5 +1,7 @@
 # Selection UX and selected-page export
 
+> The [current export decision](../../design/pdf-import-first.md#export-and-mobile-editing-2026-11-29) supersedes the separate download buttons in this historical plan.
+
 **Goal:** Let users choose pages efficiently on desktop or touch devices and download exactly those pages without changing the workspace.
 
 **Basis:** The approved product design and P1 Selection UX / Save selected pages milestones in `plan/2026-09-19-product-roadmap-checklist.md`. The user explicitly authorized both features after full-page preview, retaining `gpt-5.6-sol` high for code and tests. Root owns requirements, integration and acceptance; one Sol implementer owns the coupled code and tests.

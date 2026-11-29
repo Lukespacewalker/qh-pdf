@@ -25,7 +25,7 @@ export function WelcomePanel({ busy, locked, drag, onChoose, onDragChange, onDro
     </section>
     <section className="welcome-copy" aria-labelledby="welcome-title">
       <h1 id="welcome-title">{t('One PDF,')} <span>{t('ready to send.')}</span></h1>
-      <p className="welcome-description">{t('Combine PDFs and photos, put the pages in order, and compress your document for sharing.')}</p>
+      <p className="welcome-description">{t('Combine PDFs and photos, arrange pages, then compress your PDF or set a password before sharing.')}</p>
       <div className="welcome-reassurance">
         <p><Icon name="lock" />{t('Your documents stay on this device.')}</p>
         <p>{t('Free to use. No account needed.')}</p>

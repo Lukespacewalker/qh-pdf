@@ -12,7 +12,7 @@ test('desktop homepage opens with a full-width PDF drop zone before the introduc
   await expect(chooser).toBeEnabled();
   await expect(chooser).toBeInViewport();
   await expect(page.locator('.workspace-content > section').first()).toHaveAttribute('aria-labelledby', 'drop-title');
-  await expect(introduction.getByText('Combine PDFs and photos, put the pages in order, and compress your document for sharing.')).toBeVisible();
+  await expect(introduction.getByText('Combine PDFs and photos, arrange pages, then compress your PDF or set a password before sharing.')).toBeVisible();
   const content = await page.locator('.workspace-content').boundingBox();
   const importPanel = await drop.boundingBox();
   const copy = await introduction.boundingBox();
@@ -32,7 +32,7 @@ test('desktop homepage opens with a full-width PDF drop zone before the introduc
   await fileChooser.setFiles({ name: 'welcome.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await pdf.save()) });
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your document');
   await expect(page.getByRole('complementary', { name: 'More from Quack & Honk' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Save PDF', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: `Download all pages (${await page.locator('article').count()})`, exact: true })).toBeEnabled();
 });
 
 for (const width of [320, 390, 768]) {
@@ -138,7 +138,7 @@ test('warm workspace keeps long filenames and page actions usable on a narrow sc
   await expect(card.getByRole('button', { name: 'Move page 1 right', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.getByRole('button', { name: 'Move page 1 right', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Save PDF', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: `Download all pages (${await page.locator('article').count()})`, exact: true })).toBeEnabled();
 });
 
 test('page actions stay visible and follow reading order when tabbing on a short screen', async ({ page }) => {
@@ -195,7 +195,7 @@ test('mobile save and recovery controls have full touch targets', async ({ page 
   await expect(page.locator('.shortcut-help dl')).toBeVisible();
   await shortcuts.click();
   await expect(page.locator('.shortcut-help dl')).toBeHidden();
-  const protect = page.getByRole('checkbox', { name: 'Require a password to open the saved PDF', exact: true });
+  const protect = page.getByRole('checkbox', { name: 'Set a password to open the PDF', exact: true });
   const recovery = page.getByRole('checkbox', { name: 'Remember work on this device', exact: true });
   for (const checkbox of [protect, recovery]) {
     expect(await checkbox.evaluate(node => node.closest('label')!.getBoundingClientRect().height)).toBeGreaterThanOrEqual(42);

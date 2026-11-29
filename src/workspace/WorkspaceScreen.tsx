@@ -6,7 +6,7 @@ import { RecoveryPanel } from '../recovery/RecoveryPanel';
 import { RelatedTools } from '../brand/RelatedTools';
 import { usePasswordImport } from './usePasswordImport';
 import { useWorkspaceStore } from './useWorkspaceStore';
-import type { SaveTarget } from './SavePanel';
+import type { DownloadChoices, SaveTarget } from './SavePanel';
 import { WelcomePanel } from './WelcomePanel';
 import { Icon } from '../components/Icon';
 import { workspaceShortcut } from './workspaceShortcut';
@@ -29,6 +29,9 @@ export function WorkspaceScreen({ engine }: { engine: PdfEngine }) {
   const input = useRef<HTMLInputElement>(null);
   const saveButton = useRef<HTMLButtonElement>(null);
   const [drag, setDrag] = useState(false);
+  // Keep the intended scope and protection when deleting all pages and undoing.
+  // Password text remains in the mounted save panel only.
+  const [choices, setChoices] = useState<DownloadChoices>({ target: 'all', protect: false });
   const [exporting, setExporting] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [recoveryPending, setRecoveryPending] = useState(true);
@@ -38,6 +41,7 @@ export function WorkspaceScreen({ engine }: { engine: PdfEngine }) {
 
   const [done, setDone] = useState(false);
   const [savedBytes, setSavedBytes] = useState(0);
+  const [savedWithPassword, setSavedWithPassword] = useState(false);
   const [compressionInfo, setCompressionInfo] = useState<{ beforeBytes: number; afterBytes: number } | null>(null);
   const [exportProgress, setExportProgress] = useState<ExportProgress | null>(null);
   const [exportTotal, setExportTotal] = useState(0);
@@ -74,8 +78,9 @@ export function WorkspaceScreen({ engine }: { engine: PdfEngine }) {
       });
       if (!action) return;
       if (action === 'save') {
-        if (!saveButton.current || saveButton.current.disabled) return;
-        event.preventDefault(); saveButton.current.click();
+        if (!saveButton.current) return;
+        event.preventDefault();
+        if (!saveButton.current.disabled) saveButton.current.click();
       } else { event.preventDefault(); store[action](); }
     };
     window.addEventListener('keydown', handle);
@@ -119,6 +124,7 @@ export function WorkspaceScreen({ engine }: { engine: PdfEngine }) {
       });
       download(blob, target === 'selected' ? 'quack-honk-selected-pages.pdf' : 'quack-honk-document.pdf');
       setSavedBytes(blob.size);
+      setSavedWithPassword(password !== undefined);
       setDone(true);
       return true;
     } catch (error) {
@@ -157,13 +163,13 @@ export function WorkspaceScreen({ engine }: { engine: PdfEngine }) {
           <div><p className="eyebrow">{t('Document workspace')}</p><h1>{t('Your document')}</h1><p className="sub">{t('{count} pages', { count: ws.pages.length })}</p></div>
           <div className="document-actions">
             <button className="btn add-files" onClick={() => input.current?.click()} disabled={editLocked}><Icon name="add" />{t('Add files')}</button>
-            {Editor && <a href="#compression-level">{t('Compression settings')}</a>}
+            {Editor && <a href="#compression-level">{t('Compression & password')}</a>}
           </div>
         </div>
         {error}
         {Editor ? <Editor engine={engine} historyActions={historyActions} locked={locked} editLocked={editLocked}
           recoveryPending={recoveryPending} activePage={activePage} setActivePage={setActivePage} exporting={exporting}
-          saveButton={saveButton} save={save} cancelExport={cancelExport}>
+          choices={choices} onChoicesChange={next => { setChoices(next); setDone(false); }} saveButton={saveButton} save={save} cancelExport={cancelExport}>
           {exporting && <div className="status" role="status"><MascotState state="working" alt={t('Quack working')} /><div className="export-status">
             <strong>{exportProgress?.phase === 'protecting' ? t('Protecting your PDF…') : exportProgress?.phase === 'compressing' ? t('Compressing your PDF…') :
               t('Creating page {current} of {total}…', { current: exportProgress?.completed ?? 0, total: exportProgress?.total ?? exportTotal })}</strong>
@@ -172,10 +178,11 @@ export function WorkspaceScreen({ engine }: { engine: PdfEngine }) {
             <div className="sub">{t('Everything is being processed in this browser.')}</div>
           </div></div>}
           {exportNotice && <div className="save-complete" role="status">{t(exportNotice)}</div>}
-          {done && <div className="save-complete" role="status"><strong>{t('Your PDF is ready.')}</strong>{' '}
+          {done && <div className="save-complete" role="status"><strong>{t('PDF ready to download.')}</strong>{' '}
             {t('Final file: {size} KB. Created without uploading your document.', {
               size: new Intl.NumberFormat(language, { maximumFractionDigits: 1 }).format(savedBytes / 1024),
             })}
+            {savedWithPassword && <> {t('This PDF was created with an opening password.')}</>}
             {compressionInfo && <><br />{compressionInfo.afterBytes < compressionInfo.beforeBytes
               ? t('Compression saved {percent}% before password protection ({before} KB → {after} KB).', {
                 percent: Math.round((1 - compressionInfo.afterBytes / compressionInfo.beforeBytes) * 100),

@@ -12,7 +12,7 @@ async function importPages(page: Page) {
 }
 async function exportWidths(page: Page) {
   const pending = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Save PDF', exact: true }).click();
+  await page.getByRole('button', { name: `Download all pages (${await page.locator('article').count()})`, exact: true }).click();
   const download = await pending;
   const pdf = await PDFDocument.load(await readFile((await download.path())!));
   return pdf.getPages().map(p => p.getWidth());
