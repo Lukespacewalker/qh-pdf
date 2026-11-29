@@ -149,7 +149,7 @@ test('real PDF previews and edited export preserve order, duplicate pages and so
   const output = await exportPdf(page);
   expect(output.getPages().map(p => p.getWidth())).toEqual([111, 111, 333, 222]);
   expect(output.getPages().map(p => p.getRotation().angle)).toEqual([180, 180, 0, 90]);
-  await expect(page.getByText('Your PDF is ready.', { exact: true })).toBeVisible();
+  await expect(page.getByText('Last download completed.', { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
 

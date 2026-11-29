@@ -169,7 +169,7 @@ export function WorkspaceScreen({ engine }: { engine: PdfEngine }) {
         {error}
         {Editor ? <Editor engine={engine} historyActions={historyActions} locked={locked} editLocked={editLocked}
           recoveryPending={recoveryPending} activePage={activePage} setActivePage={setActivePage} exporting={exporting}
-          choices={choices} onChoicesChange={setChoices} saveButton={saveButton} save={save} cancelExport={cancelExport}>
+          choices={choices} onChoicesChange={next => { setChoices(next); setDone(false); }} saveButton={saveButton} save={save} cancelExport={cancelExport}>
           {exporting && <div className="status" role="status"><MascotState state="working" alt={t('Quack working')} /><div className="export-status">
             <strong>{exportProgress?.phase === 'protecting' ? t('Protecting your PDF…') : exportProgress?.phase === 'compressing' ? t('Compressing your PDF…') :
               t('Creating page {current} of {total}…', { current: exportProgress?.completed ?? 0, total: exportProgress?.total ?? exportTotal })}</strong>
@@ -178,11 +178,11 @@ export function WorkspaceScreen({ engine }: { engine: PdfEngine }) {
             <div className="sub">{t('Everything is being processed in this browser.')}</div>
           </div></div>}
           {exportNotice && <div className="save-complete" role="status">{t(exportNotice)}</div>}
-          {done && <div className="save-complete" role="status"><strong>{t('Your PDF is ready.')}</strong>{' '}
+          {done && <div className="save-complete" role="status"><strong>{t('Last download completed.')}</strong>{' '}
             {t('Final file: {size} KB. Created without uploading your document.', {
               size: new Intl.NumberFormat(language, { maximumFractionDigits: 1 }).format(savedBytes / 1024),
             })}
-            {savedWithPassword && <> {t('This download requires a password to open.')}</>}
+            {savedWithPassword && <> {t('The last downloaded PDF requires a password to open.')}</>}
             {compressionInfo && <><br />{compressionInfo.afterBytes < compressionInfo.beforeBytes
               ? t('Compression saved {percent}% before password protection ({before} KB → {after} KB).', {
                 percent: Math.round((1 - compressionInfo.afterBytes / compressionInfo.beforeBytes) * 100),

@@ -140,7 +140,7 @@ test('selected pages reuse password validation and create an encrypted subset', 
   await page.getByRole('button', { name: 'Download selected pages (1)', exact: true }).click();
   const download = await pending;
   expect(download.suggestedFilename()).toBe('quack-honk-selected-pages.pdf');
-  await expect(page.locator('.save-complete')).toContainText('This download requires a password to open.');
+  await expect(page.locator('.save-complete')).toContainText('The last downloaded PDF requires a password to open.');
   const bytes = await readFile((await download.path())!);
   const toolkit = await createPdfToolkit();
   await expect(toolkit.unlock(bytes, { password: 'wrong' })).rejects.toThrow();
@@ -151,4 +151,16 @@ test('selected pages reuse password validation and create an encrypted subset', 
   await expect(page.locator('article')).toHaveCount(2);
   await expect(page.locator('article.selected')).toHaveCount(1);
   await expect(page.getByLabel('New PDF password', { exact: true })).toHaveValue('');
+
+  // The next download uses the new choice as soon as protection is turned off.
+  await page.getByLabel('Set a password to open the PDF').uncheck();
+  await expect(page.getByText('Your next download will open without a password, even if an original file had one.')).toBeVisible();
+  await expect(page.locator('.save-complete')).toHaveCount(0);
+  const nextDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download selected pages (1)', exact: true }).click();
+  const unprotected = await PDFDocument.load(await readFile((await (await nextDownload).path())!));
+  expect(unprotected.isEncrypted).toBe(false);
+  expect(unprotected.getPages().map(p => p.getWidth())).toEqual([222]);
+  await expect(page.locator('.save-complete')).toContainText('Last download completed.');
+  await expect(page.locator('.save-complete')).not.toContainText('requires a password');
 });

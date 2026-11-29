@@ -98,7 +98,7 @@ export function SavePanel({ choices, onChoicesChange, count, selectedCount, lock
         onChange={event => { setConfirm(event.target.value); setError(null); }} /></label>
       {error?.field && <p className="notice" id="password-error" role="alert">{t(error.message)}</p>}
       <p>{t('Keep this password somewhere safe. We cannot recover it. It is never saved with your workspace.')}</p>
-    </div> : <p className="save-note">{t('The downloaded PDF will have no password, even if an original file had one.')}</p>}
+    </div> : <p className="save-note">{t('Your next download will open without a password, even if an original file had one.')}</p>}
     <OutputOptions draft={draft} onChange={next => { setDraft(next); setError(null); }} count={outputCount} disabled={locked} />
     {!outputCount && <p className="notice" role="status">{t('Select at least one page, or choose All pages to download the whole document.')}</p>}
     {error && !error.field && <p ref={errorRef} className="notice" role="alert">{t(error.message)}</p>}
