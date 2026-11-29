@@ -1,5 +1,7 @@
 # Document finishing design
 
+> The [November 2026 export decision](../../design/pdf-import-first.md#export-and-mobile-editing-2026-11-29) supersedes the separate preview and download targets in this design.
+
 Status: implementation authorized by the user's feature request, subsequent numbering decisions, and “โอเค ทำได้ จนเสร็จ”. This records the current decision; routine implementation choices do not require another approval round.
 
 ## Outcome and boundaries

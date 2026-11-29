@@ -58,7 +58,7 @@ test('empty startup and image-only export leave PDF.js and security runtimes unl
   expect(requests.some(path => pdfRuntimeOrWorker.test(path) || exportOrSecurityRuntime.test(path))).toBe(false);
 
   const pending = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Save PDF', exact: true }).click();
+  await page.getByRole('button', { name: 'Download all pages (1)', exact: true }).click();
   const download = await pending;
   const output = await reopenDownload(download);
   expect(output.getPages().map(pdfPage => [pdfPage.getWidth(), pdfPage.getHeight()])).toEqual([[80, 60]]);
@@ -81,7 +81,7 @@ test('a failed editor request leaves a recoverable local workspace', async ({ pa
   await page.reload();
   await page.getByRole('button', { name: 'Restore saved work' }).click();
   await expectDecodedImages(page, 1);
-  await expect(page.getByRole('button', { name: 'Save PDF', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Download all pages (1)', exact: true })).toBeEnabled();
 });
 
 test('a failed PDF runtime request preserves an image workspace and offers an honest retry', async ({ page }) => {
@@ -116,7 +116,7 @@ test('a failed PDF runtime request preserves an image workspace and offers an ho
   expect(requests.some(path => /pdf\.worker/.test(path))).toBe(false);
 
   const pendingDownload = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Save PDF', exact: true }).click();
+  await page.getByRole('button', { name: 'Download all pages (1)', exact: true }).click();
   const download = await pendingDownload;
   const output = await reopenDownload(download);
   expect(output.getPageCount()).toBe(1);
