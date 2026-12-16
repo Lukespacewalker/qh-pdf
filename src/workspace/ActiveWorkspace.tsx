@@ -30,7 +30,7 @@ interface ActiveWorkspaceProps extends DownloadChoiceProps {
 
 export function ActiveWorkspace({
   engine, historyActions, locked, editLocked, recoveryPending, activePage, setActivePage,
-  exporting, saveButton, save, cancelExport, choices, onChoicesChange, children,
+  exporting, saveButton, save, cancelExport, choices, onChoicesChange, onSettingsEdit, children,
 }: ActiveWorkspaceProps) {
   const { t } = useI18n();
   const store = useWorkspaceStore();
@@ -44,7 +44,7 @@ export function ActiveWorkspace({
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  return <>
+  return <div className="editor-body">
     <div className="page-editing-region">
       <div className="toolbar" role="group" aria-label={t('Page editing tools')}>
         {historyActions}
@@ -54,6 +54,7 @@ export function ActiveWorkspace({
           <output className="selection-count" role="status" aria-label={t('Selected pages')}>{t('{selected} of {total} selected', { selected, total: ws.pages.length })}</output>
         </div>
         <span className="spacer" />
+        <a className="save-jump btn" href="#export-pages" aria-label={t('Save PDF')} title={t('Save PDF')}><Icon name="download" /></a>
         <div className={`edit-tools${selected ? '' : ' no-selection'}`}>
           <button className="btn" aria-label={t('Rotate left')} onClick={() => store.rotate(-90)} disabled={editLocked || !selected}><Icon name="rotate-left" />{t('Rotate left')}</button>
           <button className="btn" aria-label={t('Rotate right')} onClick={() => store.rotate(90)} disabled={editLocked || !selected}><Icon name="rotate-right" />{t('Rotate right')}</button>
@@ -62,8 +63,12 @@ export function ActiveWorkspace({
           <button className="btn" onClick={event => setCropOpener(event.currentTarget)} disabled={editLocked || !selected}><Icon name="crop" />{t('Crop')}</button>
         </div>
       </div>
-      <p className="arrange-hint desktop-hint">{t('Click a page to select it, use Shift for a range, or Ctrl / Command to add pages. The checkbox adds a page on touch and keyboard. Drag the handle or use arrows to reorder.')}</p>
-      <p className="arrange-hint compact-hint">{t('Tap a page to select it. Use the checkboxes to select several pages.')}</p>
+      <p className="arrange-hint desktop-hint">{ws.pages.length === 1
+        ? t('Select the page to edit it, or add files to combine documents.')
+        : t('Shift-click to select a range. Use the checkboxes to add pages. Drag or use the arrows to reorder.')}</p>
+      <p className="arrange-hint compact-hint">{ws.pages.length === 1
+        ? t('Select the page to edit it, or add files to combine documents.')
+        : t('Tap a page to select it. Use the checkboxes to select several pages.')}</p>
       <DndContext sensors={sensors} collisionDetection={args => args.pointerCoordinates ? pointerWithin(args) : closestCenter(args)}
         accessibility={{ screenReaderInstructions: {
           draggable: t('To pick up a page, press Space. While moving, use the arrow keys. Press Space again to drop, or Escape to cancel.'),
@@ -92,7 +97,8 @@ export function ActiveWorkspace({
         <DragOverlay>{activePage ? <div className="drag-overlay">{t('Moving page {page}', { page: ws.pages.findIndex(page => page.id === activePage) + 1 })}</div> : null}</DragOverlay>
       </DndContext>
     </div>
-    <SavePanel choices={choices} onChoicesChange={onChoicesChange} count={ws.pages.length} selectedCount={selected} locked={editLocked} exporting={exporting} onSave={save} onCancel={cancelExport} saveButtonRef={saveButton}
+    <SavePanel choices={choices} onChoicesChange={onChoicesChange} onSettingsEdit={onSettingsEdit}
+      count={ws.pages.length} selectedCount={selected} locked={editLocked} exporting={exporting} onSave={save} onCancel={cancelExport} saveButtonRef={saveButton}
       engine={engine} workspace={ws} documents={store.documents}>
       {children}
     </SavePanel>
@@ -105,5 +111,5 @@ export function ActiveWorkspace({
       return page && document ? <CropDialog page={page} document={document} count={selected} engine={engine}
         opener={cropOpener} onApply={store.crop} onClose={() => setCropOpener(null)} /> : null;
     })()}
-  </>;
+  </div>;
 }

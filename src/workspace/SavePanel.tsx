@@ -9,9 +9,13 @@ import { Icon } from '../components/Icon';
 
 export type SaveTarget = 'all' | 'selected';
 export interface DownloadChoices { target: SaveTarget; protect: boolean }
-export interface DownloadChoiceProps { choices: DownloadChoices; onChoicesChange: (next: DownloadChoices) => void }
+export interface DownloadChoiceProps {
+  choices: DownloadChoices;
+  onChoicesChange: (next: DownloadChoices) => void;
+  onSettingsEdit: () => void;
+}
 
-export function SavePanel({ choices, onChoicesChange, count, selectedCount, locked, exporting, onSave, onCancel, saveButtonRef, engine, workspace, documents, children }: {
+export function SavePanel({ choices, onChoicesChange, onSettingsEdit, count, selectedCount, locked, exporting, onSave, onCancel, saveButtonRef, engine, workspace, documents, children }: {
   count: number; selectedCount: number; locked: boolean; exporting: boolean;
   onSave: (target: SaveTarget, password?: string, output?: PdfOutputSettings) => Promise<boolean>; onCancel: () => void;
   saveButtonRef: RefObject<HTMLButtonElement | null>;
@@ -65,47 +69,54 @@ export function SavePanel({ choices, onChoicesChange, count, selectedCount, lock
   }
 
   return <section className="save-panel" aria-labelledby="save-title">
-    <div className="save-summary"><h2 id="save-title">{t('Save PDF')}</h2></div>
-    <div className="save-controls">
-      <label className="field">{t('Pages to download')}
-        <select name="export-pages" value={target} disabled={locked} onChange={event => { onChoicesChange({ ...choices, target: event.target.value as SaveTarget }); setError(null); }}>
-          <option value="all">{t('All pages ({count})', { count })}</option>
-          <option value="selected" disabled={!selectedCount && target !== 'selected'}>{t('Selected pages ({count})', { count: selectedCount })}</option>
-        </select>
-      </label>
-      <div className="field">
-        <label htmlFor="compression-level">{t('Compression level')}</label>
-        <select id="compression-level" name="compression" aria-describedby="compression-hint" value={draft.compression} disabled={locked}
-          onChange={event => setDraft({ ...draft, compression: event.target.value as CompressionLevel })}>
-          <option value="off">{t('Off')}</option>
-          <option value="lossless">{t('Lossless · keep image quality')}</option>
-          <option value="balanced">{t('Balanced · good image quality')}</option>
-          <option value="small">{t('Smaller file · lower image quality')}</option>
-        </select>
-        <p className="save-options-note" id="compression-hint">{t(compress
-          ? 'Text stays selectable. Already optimized PDFs may stay the same size.'
-          : 'Choose a level to compress your PDF when you save.')}</p>
-      </div>
+    <div className="save-summary"><h2 id="save-title">{t('Save PDF')}</h2>
+      <a href="#document-heading">{t('Back to pages')}</a>
     </div>
-    <label className="check-label password-toggle"><input type="checkbox" checked={protect} disabled={locked}
-      onChange={event => { onChoicesChange({ ...choices, protect: event.target.checked }); setPassword(''); setConfirm(''); setError(null); }} />{t('Set a password to open the PDF')}</label>
-    {protect ? <div className="password-fields">
-      <label className="field">{t('New PDF password')}<input ref={passwordRef} name="new-password" type="password" value={password} autoComplete="new-password" disabled={locked}
-        aria-invalid={error?.field === 'password' || undefined} aria-describedby={error?.field === 'password' ? 'password-error' : undefined}
-        onChange={event => { setPassword(event.target.value); setError(null); }} /></label>
-      <label className="field">{t('Confirm password')}<input ref={confirmRef} name="confirm-password" type="password" value={confirm} autoComplete="new-password" disabled={locked}
-        aria-invalid={error?.field === 'confirm' || undefined} aria-describedby={error?.field === 'confirm' ? 'password-error' : undefined}
-        onChange={event => { setConfirm(event.target.value); setError(null); }} /></label>
-      {error?.field && <p className="notice" id="password-error" role="alert">{t(error.message)}</p>}
-      <p>{t('Keep this password somewhere safe. We cannot recover it. It is never saved with your workspace.')}</p>
-    </div> : <p className="save-note">{t('Your next download will open without a password, even if an original file had one.')}</p>}
-    <OutputOptions draft={draft} onChange={next => { setDraft(next); setError(null); }} count={outputCount} disabled={locked} />
+    <div className="save-settings" onChange={onSettingsEdit}>
+      <div className="save-controls">
+        <label className="field">{t('Pages to download')}
+          <select id="export-pages" name="export-pages" value={target} disabled={locked} onChange={event => { onChoicesChange({ ...choices, target: event.target.value as SaveTarget }); setError(null); }}>
+            <option value="all">{t('All pages ({count})', { count })}</option>
+            <option value="selected" disabled={!selectedCount && target !== 'selected'}>{t('Selected pages ({count})', { count: selectedCount })}</option>
+          </select>
+        </label>
+        <div className="field">
+          <label htmlFor="compression-level">{t('Compression level')}</label>
+          <select id="compression-level" name="compression" aria-describedby="compression-hint" value={draft.compression} disabled={locked}
+            onChange={event => { setDraft({ ...draft, compression: event.target.value as CompressionLevel }); setError(null); }}>
+            <option value="off">{t('Off')}</option>
+            <option value="lossless">{t('Lossless · keep image quality')}</option>
+            <option value="balanced">{t('Balanced · good image quality')}</option>
+            <option value="small">{t('Smaller file · lower image quality')}</option>
+          </select>
+          <p className="save-options-note" id="compression-hint">{t({
+            off: 'Choose Balanced for scans and photos.',
+            lossless: 'Keeps image quality. Scans may stay the same size.',
+            balanced: 'Compresses images while keeping their pixel dimensions.',
+            small: 'Reduces image quality and can resize large JPEGs. Check fine print after saving.',
+          }[draft.compression])}</p>
+        </div>
+      </div>
+      <label className="check-label password-toggle"><input type="checkbox" checked={protect} disabled={locked}
+        onChange={event => { onChoicesChange({ ...choices, protect: event.target.checked }); setPassword(''); setConfirm(''); setError(null); }} />{t('Set a password to open the PDF')}</label>
+      {protect ? <div className="password-fields">
+        <label className="field">{t('New PDF password')}<input ref={passwordRef} name="new-password" type="password" value={password} autoComplete="new-password" disabled={locked}
+          aria-invalid={error?.field === 'password' || undefined} aria-describedby={error?.field === 'password' ? 'password-error' : undefined}
+          onChange={event => { setPassword(event.target.value); setError(null); }} /></label>
+        <label className="field">{t('Confirm password')}<input ref={confirmRef} name="confirm-password" type="password" value={confirm} autoComplete="new-password" disabled={locked}
+          aria-invalid={error?.field === 'confirm' || undefined} aria-describedby={error?.field === 'confirm' ? 'password-error' : undefined}
+          onChange={event => { setConfirm(event.target.value); setError(null); }} /></label>
+        {error?.field && <p className="notice" id="password-error" role="alert">{t(error.message)}</p>}
+        <p>{t('Keep this password somewhere safe. We cannot recover it. It is never saved with your workspace.')}</p>
+      </div> : <p className="save-note">{t('Your next download will open without a password, even if an original file had one.')}</p>}
+      <OutputOptions draft={draft} onChange={next => { setDraft(next); setError(null); }} count={outputCount} disabled={locked} />
+    </div>
     {!outputCount && <p className="notice" role="status">{t('Select at least one page, or choose All pages to download the whole document.')}</p>}
     {error && !error.field && <p ref={errorRef} className="notice" role="alert">{t(error.message)}</p>}
     <div className="save-actions">
       {protect && validPassword && password === confirm && <span className="password-status" role="status"><Icon name="lock" />{t('Password is set')}</span>}
       {exporting ? <button className="btn danger" onClick={onCancel}>{t('Cancel export')}</button> : <>
-        <button className="btn" disabled={locked || !outputCount} onClick={event => openPreview(event.currentTarget)}>{t('Preview export')}</button>
+        <button className="btn" disabled={locked || !outputCount} onClick={event => openPreview(event.currentTarget)}><Icon name="eye" />{t('Preview export')}</button>
         <button ref={saveButtonRef} className="btn primary" disabled={locked || !outputCount} onClick={() => void submit()}><Icon name="download" />{t(action, { count: outputCount })}</button>
       </>}
     </div>

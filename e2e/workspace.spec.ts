@@ -548,6 +548,66 @@ test('long export reports progress and can be cancelled without losing the works
   expect(downloads).toBe(0);
 });
 
+test('paper bounds follow landscape, source rotation, workspace rotation, crop and undo', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('input[type=file]').setInputFiles([
+    await pdfFile('wide.pdf', [800, 200]), await pdfFile('native-rotation.pdf', [200], 90),
+  ]);
+  await expectThumbnails(page, 3);
+  const paper = async (index: number, ratio: number) => {
+    const card = page.locator('article').nth(index);
+    await expect(card.locator('.meta')).toContainText(ratio > 1 ? 'Landscape' : 'Portrait');
+    await expect.poll(() => card.locator('.page-thumbnail img').evaluate(img => {
+      const sheet = img.getBoundingClientRect();
+      const stage = img.parentElement!.getBoundingClientRect();
+      if (sheet.width > stage.width || sheet.height > stage.height) return 0;
+      return sheet.width / sheet.height;
+    })).toBeCloseTo(ratio, 2);
+  };
+  await paper(0, 2);
+  await paper(1, 0.5);
+  await paper(2, 2);
+  await page.locator('.page-thumbnail').nth(2).click();
+  await page.getByRole('button', { name: 'Rotate right' }).click();
+  await paper(2, 0.5);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await paper(2, 2);
+  await page.getByRole('button', { name: 'Crop', exact: true }).click();
+  await page.getByLabel('Left (%)', { exact: true }).fill('75');
+  await page.getByRole('button', { name: 'Apply to 1 pages' }).click();
+  await paper(2, 0.5);
+  await page.getByRole('button', { name: 'ไทย' }).click();
+  await expect(page.locator('article .meta').first()).toContainText('แนวนอน');
+});
+
+test('desktop keeps export beside the pages while editing, with a compact jump to settings at high zoom', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/');
+  await page.locator('input[type=file]').setInputFiles(await pdfFile('desk.pdf', Array(30).fill(600)));
+  const save = page.getByRole('region', { name: 'Save PDF' });
+  const grid = page.getByRole('region', { name: 'Document pages' });
+  const download = save.getByRole('button', { name: 'Download all pages (30)' });
+  await expect(download).toBeInViewport({ ratio: 1 });
+  const pages = (await grid.boundingBox())!;
+  expect((await save.boundingBox())!.x).toBeGreaterThan(pages.x + pages.width);
+  await page.locator('article').last().locator('.page-thumbnail').click();
+  await expect(page.getByRole('button', { name: 'Rotate right' })).toBeInViewport();
+  await expect(download).toBeInViewport({ ratio: 1 });
+  await save.getByText('Page numbers · Off').click();
+  await save.getByLabel('Add page numbers').check();
+  await save.getByLabel('Starting value', { exact: true }).fill('7');
+  await expect(download).toBeInViewport({ ratio: 1 });
+  await page.evaluate(() => { document.documentElement.style.zoom = '2'; });
+  const jump = page.getByRole('link', { name: 'Save PDF', exact: true });
+  await jump.focus();
+  await jump.press('Enter');
+  await expect(save.locator('#export-pages')).toBeFocused();
+  await expect(save.locator('#export-pages')).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await save.getByRole('link', { name: 'Back to pages' }).click();
+  await expect(page.getByRole('heading', { name: 'Your document' })).toBeInViewport();
+});
+
 test('large page grids defer off-screen thumbnails while keeping every page editable', async ({ page }) => {
   const pageCount = 100;
   await page.goto('/');

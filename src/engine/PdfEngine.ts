@@ -36,7 +36,6 @@ export interface PdfExportOptions extends PdfPasswordOptions {
 }
 export interface PdfEngine {
   importFile(file: File, options?: PdfPasswordOptions): Promise<ImportedDocument>;
-  renderThumbnail(doc: ImportedDocument, pageIndex: number, maxWidth: number): Promise<Blob>;
   renderPage(doc: ImportedDocument, pageIndex: number, options: PageRenderOptions): Promise<Blob>;
   renderExportPage(documents: ReadonlyMap<string, ImportedDocument>, workspace: WorkspaceState, output: PdfOutputSettings,
     pageIndex: number, options: Pick<PageRenderOptions, 'maxWidth' | 'maxHeight' | 'signal'>): Promise<Blob>;

@@ -4,6 +4,7 @@ import { CSS } from '@dnd-kit/utilities';
 import type { ImportedDocument, PdfEngine } from '../engine/PdfEngine';
 import type { ThumbnailScheduler } from '../engine/ThumbnailScheduler';
 import type { WorkspacePage } from '../domain/workspace';
+import { croppedSize } from '../domain/crop';
 import { useI18n } from '../i18n/i18n';
 import { useWorkspaceStore } from './useWorkspaceStore';
 import { Icon } from '../components/Icon';
@@ -22,7 +23,11 @@ export function PageCard({ page, index, doc, engine, scheduler, disabled, select
   const selected = useWorkspaceStore(s => s.history.present.selectedPageIds.includes(page.id));
   const select = useWorkspaceStore(s => s.select);
   const move = useWorkspaceStore(s => s.move);
-  const renderedRotation = page.crop ? page.rotation : 0;
+  const source = doc.pages[page.sourcePageIndex];
+  const sideways = page.rotation === 90 || page.rotation === 270;
+  const size = source && croppedSize(sideways ? source.height : source.width, sideways ? source.width : source.height, page.crop);
+  const orientation = size && (size.width === size.height ? 'Square' : size.width > size.height ? 'Landscape' : 'Portrait');
+  const maxEdge = index === 0 && last ? 1024 : 480;
   const setCardRef = useCallback((node: HTMLElement | null) => {
     setNodeRef(node);
     setCardNode(node);
@@ -53,9 +58,9 @@ export function PageCard({ page, index, doc, engine, scheduler, disabled, select
     let url = '';
     let disposed = false;
     const controller = new AbortController();
-    const job = scheduler.schedule(() => page.crop
-      ? engine.renderPage(doc, page.sourcePageIndex, { maxWidth: 260, maxHeight: 1000, rotation: renderedRotation, crop: page.crop, signal: controller.signal })
-      : engine.renderThumbnail(doc, page.sourcePageIndex, 260), thumbnailPriority);
+    const job = scheduler.schedule(() => engine.renderPage(doc, page.sourcePageIndex, {
+      maxWidth: maxEdge, maxHeight: maxEdge, rotation: page.rotation, crop: page.crop, signal: controller.signal,
+    }), thumbnailPriority);
     job.promise.then(blob => {
       if (disposed) return;
       url = URL.createObjectURL(blob);
@@ -69,7 +74,7 @@ export function PageCard({ page, index, doc, engine, scheduler, disabled, select
       job.cancel();
       if (url) URL.revokeObjectURL(url);
     };
-  }, [doc, engine, page.sourcePageIndex, page.crop, renderedRotation, scheduler, thumbnailPriority]);
+  }, [doc, engine, page.sourcePageIndex, page.crop, page.rotation, maxEdge, scheduler, thumbnailPriority]);
 
   return <article ref={setCardRef} className={`card ${selected ? 'selected' : ''} ${isDragging ? 'dragging' : ''}`}
     style={{ transform: CSS.Transform.toString(transform), transition }} aria-label={t('Page {page} from {file}', { page: index + 1, file: doc.fileName })}
@@ -84,6 +89,7 @@ export function PageCard({ page, index, doc, engine, scheduler, disabled, select
       }
     }}>
     <div className="card-top-controls">
+      <span className="num">{index + 1}</span>
       <button ref={setActivatorNodeRef} className="drag-handle" {...attributes} {...listeners}
         aria-label={t('Drag page {page} to reorder', { page: index + 1 })} disabled={disabled}><span aria-hidden="true">⠿</span> {t('Drag')}</button>
       <label className="page-selection">
@@ -95,15 +101,16 @@ export function PageCard({ page, index, doc, engine, scheduler, disabled, select
         <span>{selected ? t('Selected') : t('Select')}</span>
       </label>
     </div>
-    <button className="page-thumbnail" style={{ width: '100%', padding: 0 }}
+    <button className="page-thumbnail"
       aria-label={t('Select page {page} from {file}', { page: index + 1, file: doc.fileName })}
       disabled={selectionDisabled} aria-pressed={selected}
       onClick={event => select(page.id, { additive: event.ctrlKey || event.metaKey, range: event.shiftKey })}>
-      <span className="num">{index + 1}</span>
-      {thumb && <img src={thumb} alt="" draggable={false} style={{ transform: `rotate(${page.crop ? 0 : page.rotation}deg)` }} />}
+      {thumb && <img src={thumb} alt="" draggable={false} />}
       {previewFailed && <span role="status">{t('Preview unavailable')}</span>}
     </button>
-    <div className="meta"><strong title={doc.fileName}>{doc.fileName}</strong><span>{page.rotation ? `${page.rotation}°` : ''}</span></div>
+    <div className="meta"><strong title={doc.fileName}>{doc.fileName}</strong>
+      <span>{orientation && t(orientation)}{page.rotation ? ` · ${page.rotation}°` : ''}</span>
+    </div>
     <div className="page-actions">
       <button className="btn page-preview-button" type="button" disabled={disabled}
         aria-label={t('Preview page {page} from {file}', { page: index + 1, file: doc.fileName })}
