@@ -114,6 +114,7 @@ test('undoing removal of all pages retains scope and password requirement with c
   await expect(password).toHaveValue('');
   await page.getByRole('button', { name: 'Download selected pages (2)' }).click();
   await expect(page.getByRole('alert')).toHaveText('Enter a password to protect this download.');
+  await expect(page.getByRole('alert')).toBeInViewport({ ratio: 1 });
   await expect(password).toBeFocused();
 });
 
@@ -133,6 +134,8 @@ test('selected pages reuse password validation and create an encrypted subset', 
   await page.getByLabel('Confirm password', { exact: true }).fill('different');
   await page.getByRole('button', { name: 'Download selected pages (1)', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('do not match');
+  await expect(page.getByRole('alert')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByLabel('Confirm password', { exact: true })).toBeFocused();
   await page.getByLabel('Confirm password', { exact: true }).fill(selectedPassword);
 
   await expect(page.getByText('Password is set', { exact: true })).toBeVisible();

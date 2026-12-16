@@ -55,9 +55,9 @@ export function OutputOptions({ draft, onChange, count, disabled }: {
   const set = (change: Partial<OutputDraft>) => onChange({ ...draft, ...change });
   const section = (index: number, change: Partial<SectionDraft>) => set({ sections: draft.sections.map((value, i) => i === index ? { ...value, ...change } : value) });
   return <fieldset className="output-options" disabled={disabled}>
-    <legend>{t('Finish your PDF')}</legend>
-    <p className="save-options-note">{t('These options apply when you save. Page ranges refer to the order in the chosen export, starting at page 1.')}</p>
+    <legend className="sr-only">{t('Finish your PDF')}</legend>
     <details><summary>{t('Page numbers')} {draft.numbers ? t('· On') : t('· Off')}</summary>
+      <p className="save-options-note">{t('These options apply when you save. Page ranges refer to the order in the chosen export, starting at page 1.')}</p>
       <label className="check-label"><input type="checkbox" checked={draft.numbers} onChange={event => set({ numbers: event.target.checked })} />{t('Add page numbers')}</label>
       {draft.numbers && <>
         <label className="check-label advanced-toggle"><input type="checkbox" checked={draft.advanced} onChange={event => set({

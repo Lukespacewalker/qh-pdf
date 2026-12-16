@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { PDFDocument, degrees, rgb } from 'pdf-lib';
+import { PDFArray, PDFDocument, PDFName, PDFNumber, PDFRawStream, degrees, rgb } from 'pdf-lib';
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
@@ -263,6 +263,79 @@ test('compression levels preserve numbered text and crop, reduce eligible images
   const reopened = await PDFDocument.load(await toolkit.unlock(protectedBytes, { password: 'local-finish-test' }));
   expect((await texts(reopened))[0]).toContain('1');
   expect(protectedBytes.length).toBeLessThan(outputs.get('balanced')!.length);
+});
+
+test('JPEG scan compression keeps the shared ICC profile, paper size, color and selectable text', async ({ page, baseURL }) => {
+  const requests: string[] = [];
+  page.on('request', request => {
+    const url = new URL(request.url());
+    if (url.protocol.startsWith('http') && (url.origin !== new URL(baseURL!).origin ||
+      request.method() !== 'GET' || request.postData() || url.search)) requests.push(url.pathname);
+  });
+  await page.goto('/');
+  const jpeg = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 2700; canvas.height = 900;
+    const ctx = canvas.getContext('2d')!;
+    const pixels = ctx.createImageData(canvas.width, canvas.height);
+    for (let i = 0; i < pixels.data.length; i += 4) {
+      const value = 180 + ((i * 7 ^ (i >> 3)) % 70);
+      pixels.data[i] = pixels.data[i + 1] = pixels.data[i + 2] = value;
+      pixels.data[i + 3] = 255;
+    }
+    ctx.putImageData(pixels, 0, 0);
+    ctx.fillStyle = '#d42828';
+    ctx.fillRect(0, 0, 360, 240);
+    return canvas.toDataURL('image/jpeg', 0.98).split(',')[1];
+  });
+  const source = await PDFDocument.create();
+  const image = await source.embedJpg(Buffer.from(jpeg, 'base64'));
+  for (let i = 0; i < 2; i++) {
+    const sheet = source.addPage([720, 240]);
+    sheet.drawImage(image, { x: 0, y: 0, width: 720, height: 240 });
+    sheet.drawText('Searchable scan', { x: 30, y: 25, size: 14 });
+  }
+  await source.flush();
+  // Synthetic sRGB profile from Pillow ImageCms.createProfile('sRGB').
+  const profile = Buffer.from('AAACTGxjbXMEQAAAbW50clJHQiBYWVogB+oADAAQAAQANwAzYWNzcE1TRlQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPbWAAEAAAAA0y1sY21zAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALZGVzYwAAAQgAAAA2Y3BydAAAAUAAAABMd3RwdAAAAYwAAAAUY2hhZAAAAaAAAAAsclhZWgAAAcwAAAAUYlhZWgAAAeAAAAAUZ1hZWgAAAfQAAAAUclRSQwAAAggAAAAgZ1RSQwAAAggAAAAgYlRSQwAAAggAAAAgY2hybQAAAigAAAAkbWx1YwAAAAAAAAABAAAADGVuVVMAAAAaAAAAHABzAFIARwBCACAAYgB1AGkAbAB0AC0AaQBuAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAADAAAAAcAE4AbwAgAGMAbwBwAHkAcgBpAGcAaAB0ACwAIAB1AHMAZQAgAGYAcgBlAGUAbAB5WFlaIAAAAAAAAPbWAAEAAAAA0y1zZjMyAAAAAAABDEIAAAXe///zJQAAB5MAAP2Q///7of///aIAAAPcAADAblhZWiAAAAAAAABvoAAAOPUAAAOQWFlaIAAAAAAAACSfAAAPhAAAtsNYWVogAAAAAAAAYpcAALeHAAAY2XBhcmEAAAAAAAMAAAACZmYAAPKnAAANWQAAE9AAAApbY2hybQAAAAAAAwAAAACj1wAAVHsAAEzNAACZmgAAJmYAAA9c', 'base64');
+  const icc = source.context.register(source.context.flateStream(profile, { N: 3 }));
+  const space = source.context.register(source.context.obj(['ICCBased', icc]));
+  source.context.lookup(image.ref, PDFRawStream).dict.set(PDFName.of('ColorSpace'), space);
+  const original = Buffer.from(await source.save());
+  await page.locator('input[type=file]').setInputFiles({ name: 'scan.pdf', mimeType: 'application/pdf', buffer: original });
+  const sizes: number[] = [];
+  for (const level of ['lossless', 'balanced', 'small']) {
+    await page.locator('#compression-level').selectOption(level);
+    await expect(page.locator('.save-complete')).toHaveCount(0);
+    const bytes = await downloadBytes(page, 'Compress & download all pages (2)');
+    sizes.push(bytes.length);
+    const pdf = await PDFDocument.load(bytes);
+    expect(pdf.getPages().map(p => p.getSize())).toEqual(Array(2).fill({ width: 720, height: 240 }));
+    const streams = pdf.context.enumerateIndirectObjects().map(([, obj]) => obj)
+      .filter((obj): obj is PDFRawStream => obj instanceof PDFRawStream && obj.dict.lookup(PDFName.of('Subtype')) === PDFName.of('Image'));
+    expect(streams).toHaveLength(1);
+    const stream = streams[0];
+    const colors = stream.dict.lookup(PDFName.of('ColorSpace'), PDFArray);
+    expect(colors.lookup(0)).toBe(PDFName.of('ICCBased'));
+    expect(colors.lookup(1, PDFRawStream).dict.lookup(PDFName.of('N'), PDFNumber).asNumber()).toBe(3);
+    const encoded = Buffer.from(stream.getContents());
+    if (level === 'lossless') expect(encoded.equals(Buffer.from(jpeg, 'base64'))).toBe(true);
+    const result = await page.evaluate(async data => {
+      const image = await createImageBitmap(new Blob([Uint8Array.from(atob(data), c => c.charCodeAt(0))], { type: 'image/jpeg' }));
+      const ctx = new OffscreenCanvas(1, 1).getContext('2d')!;
+      ctx.drawImage(image, -60, -60);
+      const [red, green] = ctx.getImageData(0, 0, 1, 1).data;
+      const size = [image.width, image.height];
+      image.close();
+      return { size, red, green };
+    }, encoded.toString('base64'));
+    expect(result.size).toEqual(level === 'small' ? [2400, 800] : [2700, 900]);
+    expect(result.red - result.green).toBeGreaterThan(120);
+    expect((await texts(pdf))[1].join('')).toContain('Searchable scan');
+  }
+  expect(sizes[1]).toBeLessThan(sizes[0] * 0.8);
+  expect(sizes[2]).toBeLessThan(sizes[1]);
+  expect(requests).toEqual([]);
 });
 
 test('failed font and compression jobs are visible and retryable, cancelled compression never downloads', async ({ page }) => {

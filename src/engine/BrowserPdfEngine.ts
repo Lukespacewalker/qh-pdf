@@ -104,31 +104,6 @@ export class BrowserPdfEngine implements PdfEngine {
     }
   }
 
-  async renderThumbnail(doc: ImportedDocument, pageIndex: number, maxWidth: number): Promise<Blob> {
-    if (doc.kind === 'image') return new Blob([doc.bytes], { type: doc.mimeType });
-    if (!Number.isInteger(pageIndex) || pageIndex < 0 || pageIndex >= doc.pages.length || !Number.isFinite(maxWidth) || maxWidth <= 0) {
-      throw new Error('Invalid thumbnail request');
-    }
-    const { getDocument } = await loadPdfJsRuntime();
-    const task = getDocument({ data: (doc.unlockedBytes ?? doc.bytes).slice(0) });
-    const canvas = document.createElement('canvas');
-    try {
-      const pdf = await task.promise;
-      const page = await pdf.getPage(pageIndex + 1);
-      const base = page.getViewport({ scale: 1 });
-      const viewport = page.getViewport({ scale: maxWidth / base.width });
-      canvas.width = Math.ceil(viewport.width);
-      canvas.height = Math.ceil(viewport.height);
-      if (!canvas.getContext('2d')) throw new Error('Canvas unavailable');
-      await page.render({ canvas, viewport }).promise;
-      return await canvasBlob(canvas);
-    } finally {
-      await task.destroy();
-      canvas.width = 0;
-      canvas.height = 0;
-    }
-  }
-
   async renderPage(doc: ImportedDocument, pageIndex: number, options: PageRenderOptions): Promise<Blob> {
     if (options.crop !== undefined) assertCrop(options.crop);
     if (!Number.isInteger(pageIndex) || pageIndex < 0 || pageIndex >= doc.pages.length ||

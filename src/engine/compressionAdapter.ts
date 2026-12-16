@@ -2,6 +2,7 @@ import { createPdfToolkit } from 'pdfstudio';
 import wasmUrl from 'pdfstudio/qpdf.wasm?url';
 import { AppError } from '../errors/AppError';
 import type { CompressionLevel } from './PdfCompression';
+import { optimizeJpegs } from './optimizeJpeg';
 
 const compressionFailure = () => new AppError(
   'export-failed',
@@ -49,13 +50,15 @@ export async function compressPdfInProcess(
   const source = Uint8Array.from(bytes);
   try {
     const pdf = await getToolkit();
+    // Re-encode original JPEGs before QPDF can turn other streams into JPEGs.
+    const input = level === 'lossless' ? source : await optimizeJpegs(source, level);
     const optimized = level === 'lossless'
       ? await pdf.compress(source, { compressionLevel: 9, objectStreams: true })
       : await pdf.raw(
-        [source],
+        [input],
         [...structuralOptions, ...imageOptions[level], '$in0', '$out'],
       );
-    return optimized.length < source.length ? Uint8Array.from(optimized) : source;
+    return optimized.length < input.length ? Uint8Array.from(optimized) : input;
   } catch {
     throw compressionFailure();
   }

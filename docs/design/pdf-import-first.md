@@ -1,5 +1,11 @@
 # PDF import and shared tool header
 
+## Page workspace and scanned PDFs, 2026-12-16
+
+The active editor now places Save PDF beside the pages on wide screens. Scope, compression and password settings share a scrolling panel with the optional page numbers and watermark. Preview and download remain accessible as the settings expand. A narrow screen has a toolbar shortcut to the save settings and a link back to the pages. This replaces the previous desktop placement below the entire grid. The welcome screen and [download scope rules](#export-and-mobile-editing-2026-11-29) are unchanged.
+
+Show each sheet in its actual proportions, including the source rotation, edits and crop. A single page gets a larger preview. Drag handles and move arrows become available with two or more pages. Balanced and Smaller file now optimize eligible JPEG scans locally, with the [compression presets and limits](../../README.md#current-prototype) documented in the README. Off remains the default.
+
 ## Export and mobile editing, 2026-11-29
 
 Version 0.2.0 uses one **Pages to download** selector for preview, download, and Ctrl/Cmd+S. It defaults to all pages. In selected mode, clearing the selection keeps that mode active and pauses both actions. The primary button names the scope and page count. Page selection in the grid continues to control editing independently.

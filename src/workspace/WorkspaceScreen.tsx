@@ -65,7 +65,7 @@ export function WorkspaceScreen({ engine }: { engine: PdfEngine }) {
     );
     return () => { current = false; };
   }, [editor, needsEditor]);
-  useEffect(() => { setDone(false); }, [ws.pages]);
+  useEffect(() => { setDone(false); }, [ws.pages, ws.selectedPageIds]);
   useEffect(() => () => exportJob.current?.abort(), []);
   useEffect(() => {
     const handle = (event: KeyboardEvent) => {
@@ -147,20 +147,20 @@ export function WorkspaceScreen({ engine }: { engine: PdfEngine }) {
       void add(files);
     }} />;
   const historyActions = <div className="history-tools">
-    <button className="btn" onClick={store.undo} disabled={editLocked || !store.history.past.length}><Icon name="undo" />{t('Undo')}</button>
-    <button className="btn" onClick={store.redo} disabled={editLocked || !store.history.future.length}><Icon name="redo" />{t('Redo')}</button>
+    <button className="btn" title={t('Undo')} onClick={store.undo} disabled={editLocked || !store.history.past.length}><Icon name="undo" />{t('Undo')}</button>
+    <button className="btn" title={t('Redo')} onClick={store.redo} disabled={editLocked || !store.history.future.length}><Icon name="redo" />{t('Redo')}</button>
   </div>;
   const error = store.error && <div className="notice" role="alert">{t(store.error)}</div>;
 
-  return <main className={`shell workspace-layout ${!ws.pages.length ? 'empty-wrap' : ''}`}>
+  return <main className={`shell workspace-layout ${!ws.pages.length ? 'empty-wrap' : 'editor-wrap'}`}>
     <div className="workspace-content">
       {!ws.pages.length ? <>
         <WelcomePanel busy={store.busy} locked={editLocked} drag={drag} onChoose={() => input.current?.click()}
           onDragChange={setDrag} onDrop={files => void add(files)} error={error}
           history={(store.history.past.length > 0 || store.history.future.length > 0) ? historyActions : null} />
       </> : <>
-        <div className="head">
-          <div><p className="eyebrow">{t('Document workspace')}</p><h1>{t('Your document')}</h1><p className="sub">{t('{count} pages', { count: ws.pages.length })}</p></div>
+        <div className="head" id="document-heading">
+          <div className="document-title"><h1>{t('Your document')}</h1><p className="sub">{ws.pages.length === 1 ? t('1 page') : t('{count} pages', { count: ws.pages.length })}</p></div>
           <div className="document-actions">
             <button className="btn add-files" onClick={() => input.current?.click()} disabled={editLocked}><Icon name="add" />{t('Add files')}</button>
             {Editor && <a href="#compression-level">{t('Compression & password')}</a>}
@@ -169,7 +169,8 @@ export function WorkspaceScreen({ engine }: { engine: PdfEngine }) {
         {error}
         {Editor ? <Editor engine={engine} historyActions={historyActions} locked={locked} editLocked={editLocked}
           recoveryPending={recoveryPending} activePage={activePage} setActivePage={setActivePage} exporting={exporting}
-          choices={choices} onChoicesChange={next => { setChoices(next); setDone(false); }} saveButton={saveButton} save={save} cancelExport={cancelExport}>
+          choices={choices} onChoicesChange={setChoices} onSettingsEdit={() => { setDone(false); setExportNotice(''); }}
+          saveButton={saveButton} save={save} cancelExport={cancelExport}>
           {exporting && <div className="status" role="status"><MascotState state="working" alt={t('Quack working')} /><div className="export-status">
             <strong>{exportProgress?.phase === 'protecting' ? t('Protecting your PDF…') : exportProgress?.phase === 'compressing' ? t('Compressing your PDF…') :
               t('Creating page {current} of {total}…', { current: exportProgress?.completed ?? 0, total: exportProgress?.total ?? exportTotal })}</strong>
@@ -185,7 +186,8 @@ export function WorkspaceScreen({ engine }: { engine: PdfEngine }) {
             {savedWithPassword && <> {t('This PDF was created with an opening password.')}</>}
             {compressionInfo && <><br />{compressionInfo.afterBytes < compressionInfo.beforeBytes
               ? t('Compression saved {percent}% before password protection ({before} KB → {after} KB).', {
-                percent: Math.round((1 - compressionInfo.afterBytes / compressionInfo.beforeBytes) * 100),
+                percent: compressionInfo.afterBytes > compressionInfo.beforeBytes * 0.99
+                  ? '<1' : Math.round((1 - compressionInfo.afterBytes / compressionInfo.beforeBytes) * 100),
                 before: new Intl.NumberFormat(language, { maximumFractionDigits: 1 }).format(compressionInfo.beforeBytes / 1024),
                 after: new Intl.NumberFormat(language, { maximumFractionDigits: 1 }).format(compressionInfo.afterBytes / 1024),
               })
