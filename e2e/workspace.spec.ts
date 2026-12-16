@@ -557,10 +557,14 @@ test('paper bounds follow landscape, source rotation, workspace rotation, crop a
   const paper = async (index: number, ratio: number) => {
     const card = page.locator('article').nth(index);
     await expect(card.locator('.meta')).toContainText(ratio > 1 ? 'Landscape' : 'Portrait');
-    await expect.poll(() => card.locator('.page-thumbnail img').evaluate(img => {
+    // Rotation replaces the image asynchronously. Read both rectangles from
+    // the stable button in one browser task, after its current image decodes.
+    await expect.poll(() => card.locator('.page-thumbnail').evaluate(button => {
+      const img = button.querySelector('img');
+      if (!img?.complete || !img.naturalWidth) return 0;
       const sheet = img.getBoundingClientRect();
-      const stage = img.parentElement!.getBoundingClientRect();
-      if (sheet.width > stage.width || sheet.height > stage.height) return 0;
+      const stage = button.getBoundingClientRect();
+      if (sheet.left < stage.left || sheet.right > stage.right || sheet.top < stage.top || sheet.bottom > stage.bottom) return 0;
       return sheet.width / sheet.height;
     })).toBeCloseTo(ratio, 2);
   };
