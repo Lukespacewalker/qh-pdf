@@ -60,7 +60,8 @@
 #compression-level { min-height: 44px; }
 .save-actions { display: grid; gap: 8px; border-top: 1px solid var(--border); padding: 14px 18px; }
 .password-status { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
-.save-note, .password-fields p { color: var(--secondary); font-size: 12px; line-height: 1.5; margin: 0 0 12px 26px; }
+.save-note, .password-fields p:not(.notice) { color: var(--secondary); font-size: 12px; line-height: 1.5; }
+.save-note { margin: 0 0 12px 26px; }
 .password-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 6px 0 12px; }
 .password-fields p { margin: 0; }
 .save-panel > .notice { margin: 8px 16px; }

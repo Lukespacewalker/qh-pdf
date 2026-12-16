@@ -37,7 +37,10 @@ export function SavePanel({ choices, onChoicesChange, onSettingsEdit, count, sel
     ? (compress ? 'Compress & download selected pages ({count})' : 'Download selected pages ({count})')
     : (compress ? 'Compress & download all pages ({count})' : 'Download all pages ({count})');
   const validPassword = password.length > 0 && !password.includes('\0') && new TextEncoder().encode(password).length <= 127;
-  useEffect(() => { if (error && !error.field) errorRef.current?.scrollIntoView({ block: 'center', behavior: 'instant' }); }, [error]);
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView({ block: error.field ? 'nearest' : 'center', behavior: 'instant' });
+  }, [error]);
+  const passwordError = error?.field && <p ref={errorRef} className="notice" id="password-error" role="alert">{t(error.message)}</p>;
 
   async function submit() {
     if (locked || !outputCount) return;
@@ -103,10 +106,11 @@ export function SavePanel({ choices, onChoicesChange, onSettingsEdit, count, sel
         <label className="field">{t('New PDF password')}<input ref={passwordRef} name="new-password" type="password" value={password} autoComplete="new-password" disabled={locked}
           aria-invalid={error?.field === 'password' || undefined} aria-describedby={error?.field === 'password' ? 'password-error' : undefined}
           onChange={event => { setPassword(event.target.value); setError(null); }} /></label>
+        {error?.field === 'password' && passwordError}
         <label className="field">{t('Confirm password')}<input ref={confirmRef} name="confirm-password" type="password" value={confirm} autoComplete="new-password" disabled={locked}
           aria-invalid={error?.field === 'confirm' || undefined} aria-describedby={error?.field === 'confirm' ? 'password-error' : undefined}
           onChange={event => { setConfirm(event.target.value); setError(null); }} /></label>
-        {error?.field && <p className="notice" id="password-error" role="alert">{t(error.message)}</p>}
+        {error?.field === 'confirm' && passwordError}
         <p>{t('Keep this password somewhere safe. We cannot recover it. It is never saved with your workspace.')}</p>
       </div> : <p className="save-note">{t('Your next download will open without a password, even if an original file had one.')}</p>}
       <OutputOptions draft={draft} onChange={next => { setDraft(next); setError(null); }} count={outputCount} disabled={locked} />
